@@ -48,12 +48,30 @@ class GameState:
             
         #2.边界判断
         if 0<=target_x<config.GRID_SIZE  and 0<=target_y < config.GRID_SIZE:
-        #合法才会更新
-            self.player_pos[0] = target_x
-            self.player_pos[1]= target_y
+            
+            #增加--战斗判定
+            attacked_enemy = None
+            for enemy in self.enemies:
+                if enemy['pos'] == [target_x, target_y]:
+                    attacked_enemy = enemy
+                    break
+            if attacked_enemy:
+                #打怪，玩家定在原地，进行回合制战斗
+                #玩家基础攻击力设定在10 （这里先写死，后续考虑是否优化？）
+                player_damage = 10 + self.weapon_bonus
+                enemy['hp']-=player_damage
+                print(f"⚔️ 你攻击了怪物！造成 {player_damage} 点伤害，怪物剩余血量: {attacked_enemy['hp']}")
                 
-            self.left_steps -= 1
-            self.check_intersections()
+                if enemy['hp']<=0:
+                    print("💀 记忆在消融，怪物化作了碎片...")
+                    self.enemies.remove(enemy)
+            else:
+                self.player_pos = [target_x, target_y] #这个坐标描述不确定是否准确（）
+                self.left_steps -=1
+                self.check_intersections()  #现在是用来检查武器和出口
+                
+                self.enemies_turn()
+            
         
     def check_intersections(self):
         """
@@ -77,5 +95,28 @@ class GameState:
             self.generate_level()
                 
         #-----C.检查怪物-----
-             
+        # pass  ----? 不放这里了？
+    
+    def enemies_turn(self):
+        """
+        怪物回合：遍历所有存活的怪物，让他们随机走一步攻击玩家
+        ！具体的关于每轮怪物的设置，还是要好好考虑一下和剧情的关联情况
+        """
+        directions = [(1,0),(-1,0),(0,1),(0,-1)]
+        
+        for enemy in self.enemies:
+            dx, dy = random.choice(directions)
+            target_x = enemy['pos'][0] + dx
+            target_y = enemy['pos'][1] + dy
+            
+        if 0<=target_x<config.GRID_SIZE and 0<=target_y<config.GRID_SIZE:
+            if [target_x,target_y] == self.player_pos:
+                self.player_hp -= enemy['damage']
+                print(f"🩸 怪物袭击了你！你失去了 {enemy['damage']} 点血量，当前血量: {self.player_hp}")
+                
+                if self.player_hp<=0:
+                    print("⬛ 你的意识消散在了裂隙中... 游戏结束。")
+            else:
+                enemy['pos'] = [target_x, target_y]
+        
        
