@@ -9,6 +9,8 @@ class GameState:
         self.player_pos = [0,0] #为什么用的是列表不是 --- mutable 列表是可变的
         self.player_hp = config.PLAYER_HP
         self.weapon_bonus = 0
+        #========新增游戏日志+=========
+        self.logs = ["你发现了时间的裂隙……"]
         
         #=========2.游戏进程数据==========
         self.day = 1
@@ -60,10 +62,10 @@ class GameState:
                 #玩家基础攻击力设定在10 （这里先写死，后续考虑是否优化？）
                 player_damage = 10 + self.weapon_bonus
                 enemy['hp']-=player_damage
-                print(f"⚔️ 你攻击了怪物！造成 {player_damage} 点伤害，怪物剩余血量: {attacked_enemy['hp']}")
+                self.add_log(f"⚔️ 你攻击了怪物！造成 {player_damage} 点伤害，怪物剩余血量: {attacked_enemy['hp']}")
                 
                 if enemy['hp']<=0:
-                    print("💀 记忆在消融，怪物化作了碎片...")
+                    self.add_log("💀 记忆在消融，怪物化作了碎片...")
                     self.enemies.remove(enemy)
             else:
                 self.player_pos = [target_x, target_y] #这个坐标描述不确定是否准确（）
@@ -82,11 +84,11 @@ class GameState:
             if self.player_pos == weapon["pos"]:
                 self.weapon_bonus += weapon["bonus"]
                 self.weapon.remove(weapon)
-                print(f"你捡到了武器！当前攻击力增加{weapon['bonus']}")
+                self.add_log(f"你捡到了武器！当前攻击力增加{weapon['bonus']}")
                 break
         #-----B.检查出口-----
         if self.player_pos == self.exit_pos:
-            print("你找到了出口，进入下一层……")
+            self.add_log("你找到了出口，进入下一层……")
             self.day +=1
             self.depth +=1
             self.left_steps = config.MAX_STEPS
@@ -112,11 +114,19 @@ class GameState:
             if 0<=target_x<config.GRID_SIZE and 0<=target_y<config.GRID_SIZE:
                 if [target_x,target_y] == self.player_pos:
                     self.player_hp -= enemy['damage']
-                    print(f"🩸 怪物袭击了你！你失去了 {enemy['damage']} 点血量，当前血量: {self.player_hp}")
+                    self.add_log(f"🩸 怪物袭击了你！你失去了 {enemy['damage']} 点血量，当前血量: {self.player_hp}")
                 
                     if self.player_hp<=0:
-                        print("⬛ 你的意识消散在了裂隙中... 游戏结束。")
+                        self.add_log("⬛ 你的意识消散在了裂隙中... 游戏结束。")
                 else:
                     enemy['pos'] = [target_x, target_y]
+    
+    def add_log(self, message):
+        """
+        添加游戏日志
+        """
+        self.logs.append(message)
         
+        if len(self.logs)>3:
+            self.logs.pop(0)   
        
