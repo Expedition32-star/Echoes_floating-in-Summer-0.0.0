@@ -48,7 +48,32 @@ while running:
                                config.CELL_SIZE, 
                                config.CELL_SIZE)
             pygame.draw.rect(screen, config.COLOR_GRID, rect,1)
-    
+    #3.画出口
+    exit_rect = pygame.Rect(state.exit_pos[0]*config.CELL_SIZE,
+                            state.exit_pos[1]*config.CELL_SIZE,
+                            config.CELL_SIZE,
+                            config.CELL_SIZE)
+    pygame.draw.rect(screen, config.COLOR_EXIT, exit_rect)
+    #4.画武器
+    for weapon in state.weapon:
+        w_x = weapon['pos'][0]
+        w_y = weapon['pos'][1]
+        weapon_rect = pygame.Rect(w_x*config.CELL_SIZE,
+                                  w_y*config.CELL_SIZE,
+                                  config.CELL_SIZE,
+                                  config.CELL_SIZE)
+        pygame.draw.rect(screen, config.COLOR_WEAPON, weapon_rect)
+        
+    #5.画怪物
+    for enemy in state.enemies:
+        e_x = enemy['pos'][0]
+        e_y = enemy['pos'][1]
+        enemy_rect = pygame.Rect(e_x*config.CELL_SIZE,
+                                 e_y*config.CELL_SIZE,
+                                 config.CELL_SIZE,
+                                 config.CELL_SIZE)
+        pygame.draw.rect(screen, config.COLOR_ENEMY, enemy_rect)
+        
     #画玩家 -----一定要放到最后，这样才能实现覆盖
     player_rect = pygame.Rect(state.player_pos[0] * config.CELL_SIZE, 
                               state.player_pos[1] * config.CELL_SIZE, 
