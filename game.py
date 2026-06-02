@@ -109,14 +109,14 @@ class GameState:
             target_x = enemy['pos'][0] + dx
             target_y = enemy['pos'][1] + dy
             
-        if 0<=target_x<config.GRID_SIZE and 0<=target_y<config.GRID_SIZE:
-            if [target_x,target_y] == self.player_pos:
-                self.player_hp -= enemy['damage']
-                print(f"🩸 怪物袭击了你！你失去了 {enemy['damage']} 点血量，当前血量: {self.player_hp}")
+            if 0<=target_x<config.GRID_SIZE and 0<=target_y<config.GRID_SIZE:
+                if [target_x,target_y] == self.player_pos:
+                    self.player_hp -= enemy['damage']
+                    print(f"🩸 怪物袭击了你！你失去了 {enemy['damage']} 点血量，当前血量: {self.player_hp}")
                 
-                if self.player_hp<=0:
-                    print("⬛ 你的意识消散在了裂隙中... 游戏结束。")
-            else:
-                enemy['pos'] = [target_x, target_y]
+                    if self.player_hp<=0:
+                        print("⬛ 你的意识消散在了裂隙中... 游戏结束。")
+                else:
+                    enemy['pos'] = [target_x, target_y]
         
        
