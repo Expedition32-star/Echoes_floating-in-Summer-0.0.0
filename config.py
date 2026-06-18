@@ -26,8 +26,8 @@ MAX_STEPS     = 200    # 一局最多步数（对应"一天"）
 REWARD_DESCEND = +15      # 下潜是主要目标，权重最高
 
 # 战斗奖励：打怪有意义，但不是主要目的
-REWARD_KILL   = +8        # 击杀怪物
-REWARD_HIT_ENEMY = +1     # 每次打到怪物都有小信号（减少稀疏性）
+REWARD_KILL   = +5        # 击杀怪物
+REWARD_HIT_ENEMY = +0.5     # 每次打到怪物都有小信号（减少稀疏性）
 
 # 资源奖励
 REWARD_PICKUP_WEAPON = +3  # 拾取武器本身就值得奖励
