@@ -11,6 +11,7 @@ class GameState:
         self.weapon_bonus = 0
         #========新增游戏日志+=========
         self.logs = ["你发现了时间的裂隙……"]
+        self.last_event = None #增加事件标记，用于Env中的奖励设计
         
         #=========2.游戏进程数据==========
         self.day = 1
@@ -20,7 +21,7 @@ class GameState:
         #=========3.地图上的实体==========
         self.exit_pos = [config.GRID_SIZE-1, config.GRID_SIZE-1] #出口位置  ，初始在右下角
         self.enemies = []
-        self.weapon = []
+        self.weapons = []
         #游戏一启动就生成一层地图
         self.generate_level()
         
@@ -35,7 +36,7 @@ class GameState:
             {"pos":[5,4], "hp":30, "damage":config.ENEMY_DAMAGE}
         ]
         #放一把武器
-        self.weapon = [
+        self.weapons = [
             {"pos":[2,7],"bonus":config.WEAPON_BONUS}
         ]
         
@@ -44,6 +45,8 @@ class GameState:
         接收移动指令（dx,dy表示在x,y方向上的变化量）
         e.g. move_player(1,0)表示向右移动一格，move_player(0,-1)表示向上移动一格
         """
+        #有关标记事件
+        self.last_event = None  #每次移动指令一来，就先把上次事件标记清空，等后续检查事件时再设置新的标记
         #1.计算目标位置距离
         target_x = self.player_pos[0] + dx
         target_y = self.player_pos[1] + dy
@@ -65,9 +68,10 @@ class GameState:
                 self.left_steps -= 1  # ← 加这一行，攻击也消耗步数
                 self.add_log(f"⚔️ 你攻击了怪物！造成 {player_damage} 点伤害，怪物剩余血量: {attacked_enemy['hp']}")
                 
-                if enemy['hp']<=0:
+                if attacked_enemy['hp']<=0:
                     self.add_log("💀 记忆在消融，怪物化作了碎片...")
-                    self.enemies.remove(enemy)
+                    self.enemies.remove(attacked_enemy)
+                    self.last_event = "kill_enemy"
             else:
                 self.player_pos = [target_x, target_y] #这个坐标描述不确定是否准确（）
                 self.left_steps -=1
@@ -84,7 +88,8 @@ class GameState:
         for weapon in self.weapon:
             if self.player_pos == weapon["pos"]:
                 self.weapon_bonus += weapon["bonus"]
-                self.weapon.remove(weapon)
+                self.weapons.remove(weapon)
+                self.last_event ="get_weapon"
                 self.add_log(f"你捡到了武器！当前攻击力增加{weapon['bonus']}")
                 break
         #-----B.检查出口-----
@@ -92,6 +97,7 @@ class GameState:
             self.add_log("你找到了出口，进入下一层……")
             self.day +=1
             self.depth +=1
+            self.last_event = "descend"
             self.left_steps = config.MAX_STEPS
             #重置位置并生成新地图
             self.player_pos = [0,0]
@@ -118,6 +124,7 @@ class GameState:
                     self.add_log(f"🩸 怪物袭击了你！你失去了 {enemy['damage']} 点血量，当前血量: {self.player_hp}")
                 
                     if self.player_hp<=0:
+                        self.last_event = "death"
                         self.add_log("⬛ 你的意识消散在了裂隙中... 游戏结束。")
                 else:
                     enemy['pos'] = [target_x, target_y]
