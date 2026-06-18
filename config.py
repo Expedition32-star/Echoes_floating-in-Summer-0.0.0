@@ -15,6 +15,7 @@ COLOR_EXIT    = (100, 220, 150) # 出口：绿
 
 # 游戏数值
 PLAYER_HP     = 100
+ENEMY_HP = 30
 ENEMY_DAMAGE  = 10
 WEAPON_BONUS  = 15     # 拾取武器增加的攻击力
 MAX_STEPS     = 200    # 一局最多步数（对应"一天"）
