@@ -33,7 +33,7 @@ class GameState:
         """
         #放一只怪物
         self.enemies = [
-            {"pos":[5,4], "hp":30, "damage":config.ENEMY_DAMAGE}
+            {"pos":[5,4], "hp":config.ENEMY_DAMAGE, "damage":config.ENEMY_DAMAGE}
         ]
         #放一把武器
         self.weapons = [
@@ -85,7 +85,7 @@ class GameState:
         检查玩家是否和当前地图上的其他元素重叠，从而触发事件
         """
         #-----A.检查武器-----
-        for weapon in self.weapon:
+        for weapon in self.weapons:
             if self.player_pos == weapon["pos"]:
                 self.weapon_bonus += weapon["bonus"]
                 self.weapons.remove(weapon)
