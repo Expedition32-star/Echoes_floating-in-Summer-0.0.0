@@ -61,7 +61,7 @@ class GameState:
                 #打怪，玩家定在原地，进行回合制战斗
                 #玩家基础攻击力设定在10 （这里先写死，后续考虑是否优化？）
                 player_damage = 10 + self.weapon_bonus
-                enemy['hp']-=player_damage
+                attacked_enemy['hp']-=player_damage
                 self.left_steps -= 1  # ← 加这一行，攻击也消耗步数
                 self.add_log(f"⚔️ 你攻击了怪物！造成 {player_damage} 点伤害，怪物剩余血量: {attacked_enemy['hp']}")
                 
