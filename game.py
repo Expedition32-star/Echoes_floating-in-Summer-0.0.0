@@ -2,6 +2,11 @@
 #在这里存储依稀游戏数据 --->借助class来存储数据
 import config
 import random
+from echoes import (
+    EchoFragment,
+    ECHO_FRAGMENTS
+)
+from utils import get_civilization
 
 class GameState:
     def __init__(self):
@@ -11,7 +16,13 @@ class GameState:
         self.weapon_bonus = 0
         #========新增游戏日志+=========
         self.logs = ["你发现了时间的裂隙……"]
+        
+        ###====剧情相关===============
         self.last_event = None #增加事件标记，用于Env中的奖励设计
+        #list-1
+        self.collected_echoes = [] #记录收集到的回忆碎片（后续设计剧情时会用到）
+        #list-2
+        self.echo_fragments = []
         
         #=========2.游戏进程数据==========
         self.day = 1
@@ -20,7 +31,9 @@ class GameState:
         
         #=========3.地图上的实体==========
         self.exit_pos = [config.GRID_SIZE-1, config.GRID_SIZE-1] #出口位置  ，初始在右下角
+        #list-3
         self.enemies = []
+        #list-4
         self.weapons = []
         #游戏一启动就生成一层地图
         self.generate_level()
@@ -33,7 +46,7 @@ class GameState:
         """
         #放一只怪物
         self.enemies = [
-            {"pos":[5,4], "hp":config.ENEMY_DAMAGE, "damage":config.ENEMY_DAMAGE}
+            {"pos":[5,4], "hp":config.ENEMY_HP, "damage":config.ENEMY_DAMAGE}
         ]
         #放一把武器
         self.weapons = [
@@ -67,11 +80,27 @@ class GameState:
                 attacked_enemy['hp']-=player_damage
                 self.left_steps -= 1  # ← 加这一行，攻击也消耗步数
                 self.add_log(f"⚔️ 你攻击了怪物！造成 {player_damage} 点伤害，怪物剩余血量: {attacked_enemy['hp']}")
+                self.last_event ="hit_enemy"
                 
                 if attacked_enemy['hp']<=0:
                     self.add_log("💀 记忆在消融，怪物化作了碎片...")
+                    
+                    civ = get_civilization(self.depth)
+                    memory = random.choice(ECHO_FRAGMENTS[civ]['individual'])
+                    echo = EchoFragment(
+                        echo_id = f"{civ}_{random.randint(1000,9999)}",
+                        pos = attacked_enemy["pos"].copy(),
+                        memory = memory,
+                        tier = "individual",
+                        civilization = civ,
+                        floor_found = self.depth
+                        
+                    )
+                    self.echo_fragments.append(echo)
+                    self.add_log("✨一段回响留在了原地")
                     self.enemies.remove(attacked_enemy)
                     self.last_event = "kill_enemy"
+                    
             else:
                 self.player_pos = [target_x, target_y] #这个坐标描述不确定是否准确（）
                 self.left_steps -=1
