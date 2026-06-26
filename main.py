@@ -1,9 +1,9 @@
 # === 启动游戏，游戏循环 ===
-# === 启动游戏，游戏循环 ===
 import pygame
 import config
 import sys
 from game import GameState
+from render import render
 
 # ================= 1. 初始化与空间映射 =================
 pygame.init()
@@ -90,7 +90,7 @@ while running:
     pygame.draw.rect(screen, config.COLOR_EXIT, exit_rect)
     
     # 5. 画武器
-    for weapon in state.weapon:
+    for weapon in state.weapons:
         w_x = weapon['pos'][0]
         w_y = weapon['pos'][1]
         weapon_rect = pygame.Rect(w_x * config.CELL_SIZE,
