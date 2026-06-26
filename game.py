@@ -1,5 +1,5 @@
 #=== 游戏逻辑：移动、碰撞、奖励 ===
-#在这里存储依稀游戏数据 --->借助class来存储数据
+#在这里存储游戏数据 --->借助class来存储数据
 import config
 import random
 from echoes import (
@@ -20,9 +20,9 @@ class GameState:
         ###====剧情相关===============
         self.last_event = None #增加事件标记，用于Env中的奖励设计
         #list-1
-        self.collected_echoes = [] #记录收集到的回忆碎片（后续设计剧情时会用到）
+        self.collected_echoes = [] #记录收集到的回响
         #list-2
-        self.echo_fragments = []
+        self.echo_fragments = [] #记录地图上的回响 -- 为什么现在是空的？
         
         #=========2.游戏进程数据==========
         self.day = 1
@@ -38,20 +38,62 @@ class GameState:
         #游戏一启动就生成一层地图
         self.generate_level()
         
+    def get_random_empty_position(self, occupied):
+        while True:
+            x = random.randint(0,config.GRID_SIZE-1)
+            y = random.randint(0,config.GRID_SIZE-1)
+            pos = (x,y)
+            if pos not in occupied:
+                return [x,y]
+        
     def generate_level(self):
         """
         负责生成当前深度的地图元素
-        为了测试方便，这里先写死（硬编码）它们的位置
-        系统跑通之后，用random修改
         """
-        #放一只怪物
-        self.enemies = [
-            {"pos":[5,4], "hp":config.ENEMY_HP, "damage":config.ENEMY_DAMAGE}
-        ]
-        #放一把武器
-        self.weapons = [
-            {"pos":[2,7],"bonus":config.WEAPON_BONUS}
-        ]
+        #每次生成新的一层要注意*清空*
+        self.enemies = []
+        self.weapons = []
+        self.echo_fragments = []
+        
+        occupied = set()  #占用集合
+    
+        occupied.add(tuple(self.player_pos))
+        occupied.add(tuple(self.exit_pos))
+        
+        weapon_pos = self.get_random_empty_position(occupied)
+        occupied.add(tuple(weapon_pos))
+        
+        echo_pos = self.get_random_empty_position(occupied)
+        occupied.add(tuple(echo_pos))
+        
+        #生成怪物
+        enemy_num = random.randint(1,3)
+        for _ in range(enemy_num):
+            enemy_pos = self.get_random_empty_position(occupied)
+            enemy = {"pos":enemy_pos,"hp":config.ENEMY_HP,"damage":config.ENEMY_DAMAGE}
+            self.enemies.append(enemy)
+            occupied.add(tuple(enemy_pos))
+            
+        #生成武器
+        weapon_num = random.randint(0,2)
+        for _ in range(weapon_num):
+            weapon_pos = self.get_random_empty_position(occupied)
+            weapon = {"pos":weapon_pos,"bonus":config.WEAPON_BONUS}
+            self.weapons.append(weapon)
+            occupied.add(tuple(weapon_pos))
+            
+        #生成Echo
+        echo_num = random.randint(1,2)
+        for _ in range(echo_num):
+            echo_pos = self.get_random_empty_position(occupied)
+            civilization = get_civilization(self.depth)
+            tier = random.choice(["civilization","individual"])
+            if tier == "civilization":
+                memory = random.choice(ECHO_FRAGMENTS[civilization]["civilization"])
+            else:
+                memory =random.choice(ECHO_FRAGMENTS[civilization]["individual"])
+            echo_id = f"{civilization}_{random.randint(1000,9999)}"
+            
         
     def move_player(self, dx, dy):
         """
@@ -100,6 +142,7 @@ class GameState:
                     self.add_log("✨一段回响留在了原地")
                     self.enemies.remove(attacked_enemy)
                     self.last_event = "kill_enemy"
+
                     
             else:
                 self.player_pos = [target_x, target_y] #这个坐标描述不确定是否准确（）
@@ -121,7 +164,16 @@ class GameState:
                 self.last_event ="get_weapon"
                 self.add_log(f"你捡到了武器！当前攻击力增加{weapon['bonus']}")
                 break
-        #-----B.检查出口-----
+            #-----b.Echo - 要在出口前面，优先级问题-----
+        for echo in self.echo_fragments[:]:
+            if self.player_pos == echo.pos:
+                self.collected_echoes.append(echo)
+                self.echo_fragments.remove(echo)
+                self.last_event = "pickup_echo"
+                self.add_log(f"📖回响{echo.memory}")
+                break
+            
+        #-----C.检查出口-----
         if self.player_pos == self.exit_pos:
             self.add_log("你找到了出口，进入下一层……")
             self.day +=1
@@ -132,9 +184,15 @@ class GameState:
             self.player_pos = [0,0]
             self.generate_level()
                 
-        #-----C.检查怪物-----
-        # pass  ----? 不放这里了？
-    
+        #-----C.Echo-----
+        for echo in self.echo_fragments[:]:
+            if self.player_pos == echo.pos:
+                self.collected_echoes.append(echo)
+                self.echo_fragments.remove(echo)
+                self.last_event = "pickup_echo"
+                self.add_log(f"📖回响{echo.memory}")
+                break
+                
     def enemies_turn(self):
         """
         怪物回合：遍历所有存活的怪物，让他们随机走一步攻击玩家
