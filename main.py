@@ -3,16 +3,20 @@ import pygame
 import config
 import sys
 from game import GameState
-from render import render
+import render
 
 # ================= 1. 初始化与空间映射 =================
 pygame.init()
 
 UI_HEIGHT = 60  # 顶部专属看板的高度（像素）
-screen_width = config.GRID_SIZE * config.CELL_SIZE
-screen_height = config.GRID_SIZE * config.CELL_SIZE + UI_HEIGHT  # 总高度加上看板高度
+screen = pygame.display.set_mode(
+    (
+        config.SCREEN_WIDTH,
+        config.SCREEN_HEIGHT
+    )
+)
 
-screen = pygame.display.set_mode((screen_width, screen_height))
+#screen = pygame.display.set_mode((screen_width, screen_height))
 pygame.display.set_caption("Echoes _ floating in Summer")
 clock = pygame.time.Clock()
 running = True
@@ -46,75 +50,16 @@ while running:
     if state.left_steps <= 0 and state.player_hp > 0:
         state.player_hp = 0
         print("⌛ 时间流逝，步数耗尽，你在迷雾中迷失了...")
+    #-------- C.UI ---------
+    render.render(
+        screen,
+        state,
+        font,
+        game_over_font
+        )
+    pygame.display.flip()
+    clock.tick(config.FPS)
 
-    # --- C. 渲染绘制 ---
-    # 1. 铺底色
-    screen.fill(config.COLOR_BG)
-    
-    # 2. 绘制顶部文字看板 (UI Dashboard)
-    # 把抽象的数字映射为直观的文本
-    hp_text = f"血量: {state.player_hp}/{config.PLAYER_HP}"
-    day_text = f"第 {state.day} 天 (深度: {state.depth}F)"
-    steps_text = f"剩余步数: {state.left_steps}"
-    atk_text = f"攻击力: {10 + state.weapon_bonus}"
-
-    # 将文本转化为可以在 Pygame 中贴图的 Surface
-    hp_surface = font.render(hp_text, True, (240, 100, 100) if state.player_hp < 30 else (255, 255, 255))
-    day_surface = font.render(day_text, True, (130, 180, 255))
-    steps_surface = font.render(steps_text, True, (255, 210, 80))
-    atk_surface = font.render(atk_text, True, (100, 220, 150))
-
-    # 使用 blit 将文字贴到顶部的专属安全区域内
-    screen.blit(day_surface, (20, 18))
-    screen.blit(hp_surface, (240, 18))
-    screen.blit(steps_surface, (420, 18))
-    screen.blit(atk_surface, (620, 18))
-
-    # 画一条边界分割线，把 UI 区域与底下的游戏地图彻底切开
-    pygame.draw.line(screen, (50, 50, 70), (0, UI_HEIGHT), (screen_width, UI_HEIGHT), 2)
-
-    # 3. 画格子 (注意：为了不遮挡文字，底下的 Y 坐标全部加上了 UI_HEIGHT)
-    for x in range(config.GRID_SIZE):
-        for y in range(config.GRID_SIZE):
-            rect = pygame.Rect(x * config.CELL_SIZE, 
-                               y * config.CELL_SIZE + UI_HEIGHT, 
-                               config.CELL_SIZE, 
-                               config.CELL_SIZE)
-            pygame.draw.rect(screen, config.COLOR_GRID, rect, 1)
-            
-    # 4. 画出口
-    exit_rect = pygame.Rect(state.exit_pos[0] * config.CELL_SIZE,
-                            state.exit_pos[1] * config.CELL_SIZE + UI_HEIGHT,
-                            config.CELL_SIZE,
-                            config.CELL_SIZE)
-    pygame.draw.rect(screen, config.COLOR_EXIT, exit_rect)
-    
-    # 5. 画武器
-    for weapon in state.weapons:
-        w_x = weapon['pos'][0]
-        w_y = weapon['pos'][1]
-        weapon_rect = pygame.Rect(w_x * config.CELL_SIZE,
-                                  w_y * config.CELL_SIZE + UI_HEIGHT,
-                                  config.CELL_SIZE,
-                                  config.CELL_SIZE)
-        pygame.draw.rect(screen, config.COLOR_WEAPON, weapon_rect)
-        
-    # 6. 画怪物
-    for enemy in state.enemies:
-        e_x = enemy['pos'][0]
-        e_y = enemy['pos'][1]
-        enemy_rect = pygame.Rect(e_x * config.CELL_SIZE,
-                                 e_y * config.CELL_SIZE + UI_HEIGHT,
-                                 config.CELL_SIZE,
-                                 config.CELL_SIZE)
-        pygame.draw.rect(screen, config.COLOR_ENEMY, enemy_rect)
-        
-    # 7. 画玩家 (一定要放到最后，实现最高层级的视觉覆盖)
-    player_rect = pygame.Rect(state.player_pos[0] * config.CELL_SIZE, 
-                              state.player_pos[1] * config.CELL_SIZE + UI_HEIGHT, 
-                              config.CELL_SIZE, 
-                              config.CELL_SIZE)
-    pygame.draw.rect(screen, config.COLOR_PLAYER, player_rect)
 
     #游戏日志相关
     for i, message in enumerate(state.logs):
