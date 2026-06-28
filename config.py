@@ -3,7 +3,14 @@
 # 地图
 GRID_SIZE = 10        # 格子数量 10×10
 CELL_SIZE = 80        # 每个格子的像素大小
-FPS = 30             # 帧率
+FPS = 30  # 帧率
+
+# ===== UI =====
+UI_HEIGHT = 60
+SIDEBAR_WIDTH = 300
+SCREEN_WIDTH = GRID_SIZE * CELL_SIZE + SIDEBAR_WIDTH
+SCREEN_HEIGHT = GRID_SIZE * CELL_SIZE + UI_HEIGHT
+LOG_AREA_HEIGHT = 220
 
 # 颜色（RGB）
 COLOR_BG      = (18, 18, 28)   # 深色背景
@@ -31,6 +38,7 @@ REWARD_HIT_ENEMY = +0.5     # 每次打到怪物都有小信号（减少稀疏�
 
 # 资源奖励
 REWARD_PICKUP_WEAPON = +3  # 拾取武器本身就值得奖励
+REWARD_PICKUP_ECHO = +2
 
 # 惩罚
 REWARD_DIE    = -30       # 死亡惩罚要明显大于耗尽步数
