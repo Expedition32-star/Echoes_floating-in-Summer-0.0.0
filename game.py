@@ -44,55 +44,68 @@ class GameState:
             y = random.randint(0,config.GRID_SIZE-1)
             pos = (x,y)
             if pos not in occupied:
+                occupied.add(pos)
                 return [x,y]
         
     def generate_level(self):
         """
-        负责生成当前深度的地图元素
+        生成当前楼层
         """
-        #每次生成新的一层要注意*清空*
         self.enemies = []
         self.weapons = []
         self.echo_fragments = []
-        
-        occupied = set()  #占用集合
-    
+
+        occupied = set()
+
         occupied.add(tuple(self.player_pos))
         occupied.add(tuple(self.exit_pos))
+
+        self.generate_enemies(occupied)
+        self.generate_weapons(occupied)
+        # 回响只通过击杀怪物掉落，不在地图随机生成
         
-        weapon_pos = self.get_random_empty_position(occupied)
-        occupied.add(tuple(weapon_pos))
-        
-        echo_pos = self.get_random_empty_position(occupied)
-        occupied.add(tuple(echo_pos))
-        
-        #生成怪物
-        enemy_num = random.randint(1,3)
+    def generate_enemies(self, occupied):
+        enemy_num = random.randint(1, 3)
+
         for _ in range(enemy_num):
             enemy_pos = self.get_random_empty_position(occupied)
-            enemy = {"pos":enemy_pos,"hp":config.ENEMY_HP,"damage":config.ENEMY_DAMAGE}
+            scaled_hp = config.ENEMY_HP 
+            enemy = {
+                "pos": enemy_pos,
+                "hp": scaled_hp,
+                "damage": config.ENEMY_DAMAGE
+                }
             self.enemies.append(enemy)
-            occupied.add(tuple(enemy_pos))
-            
-        #生成武器
-        weapon_num = random.randint(0,2)
+    def generate_weapons(self, occupied):
+        weapon_num = random.randint(0, 2)
         for _ in range(weapon_num):
             weapon_pos = self.get_random_empty_position(occupied)
-            weapon = {"pos":weapon_pos,"bonus":config.WEAPON_BONUS}
+            weapon = {
+                "pos": weapon_pos,
+                "bonus": config.WEAPON_BONUS
+                }
             self.weapons.append(weapon)
-            occupied.add(tuple(weapon_pos))
-            
-        #生成Echo
-        echo_num = random.randint(1,2)
+    def generate_echoes(self, occupied):
+        echo_num = random.randint(1, 2)
         for _ in range(echo_num):
             echo_pos = self.get_random_empty_position(occupied)
             civilization = get_civilization(self.depth)
-            tier = random.choice(["civilization","individual"])
-            if tier == "civilization":
-                memory = random.choice(ECHO_FRAGMENTS[civilization]["civilization"])
-            else:
-                memory =random.choice(ECHO_FRAGMENTS[civilization]["individual"])
-            echo_id = f"{civilization}_{random.randint(1000,9999)}"
+            tier = random.choice([
+                "civilization",
+                "individual"
+                ])
+            memory = random.choice(
+                ECHO_FRAGMENTS[civilization][tier]
+                )
+            echo = EchoFragment(
+                echo_id=f"{civilization}_{random.randint(1000,9999)}",
+                pos=echo_pos,
+                memory=memory,
+                tier=tier,
+                civilization=civilization,
+                floor_found=self.depth
+                )
+            self.echo_fragments.append(echo)
             
         
     def move_player(self, dx, dy):
@@ -105,7 +118,8 @@ class GameState:
         #1.计算目标位置距离
         target_x = self.player_pos[0] + dx
         target_y = self.player_pos[1] + dy
-            
+        
+        self.left_steps -=1    
         #2.边界判断
         if 0<=target_x<config.GRID_SIZE  and 0<=target_y < config.GRID_SIZE:
             
@@ -120,7 +134,7 @@ class GameState:
                 #玩家基础攻击力设定在10 （这里先写死，后续考虑是否优化？）
                 player_damage = 10 + self.weapon_bonus
                 attacked_enemy['hp']-=player_damage
-                self.left_steps -= 1  # ← 加这一行，攻击也消耗步数
+                #self.left_steps -= 1  # ← 加这一行，攻击也消耗步数
                 self.add_log(f"⚔️ 你攻击了怪物！造成 {player_damage} 点伤害，怪物剩余血量: {attacked_enemy['hp']}")
                 self.last_event ="hit_enemy"
                 
@@ -146,7 +160,7 @@ class GameState:
                     
             else:
                 self.player_pos = [target_x, target_y] #这个坐标描述不确定是否准确（）
-                self.left_steps -=1
+                #self.left_steps-=1  ---------在训练时发现智能体学会“捷径”-一直撞墙不会死
                 self.check_intersections()  #现在是用来检查武器和出口
                 
                 self.enemies_turn()
@@ -178,6 +192,7 @@ class GameState:
             self.add_log("你找到了出口，进入下一层……")
             self.day +=1
             self.depth +=1
+            #self.player_hp = min(self.player_hp +25, config.PLAYER_HP)
             self.last_event = "descend"
             self.left_steps = config.MAX_STEPS
             #重置位置并生成新地图
@@ -195,21 +210,36 @@ class GameState:
                 
     def enemies_turn(self):
         """
-        怪物回合：遍历所有存活的怪物，让他们随机走一步攻击玩家
-        ！具体的关于每轮怪物的设置，还是要好好考虑一下和剧情的关联情况
+        怪物回合：70%概率追向玩家，30%随机移动
         """
         directions = [(1,0),(-1,0),(0,1),(0,-1)]
-        
+
         for enemy in self.enemies:
-            dx, dy = random.choice(directions)
+            # 追猎 AI：概率向玩家方向移动 ---- 增加追捕之后好像对智能体来说太难了
+            if random.random() < 0.0:  
+                diff_x = self.player_pos[0] - enemy['pos'][0]
+                diff_y = self.player_pos[1] - enemy['pos'][1]
+                # 选差距更大的轴移动
+                if abs(diff_x) > abs(diff_y):
+                    dx = 1 if diff_x > 0 else -1
+                    dy = 0
+                elif abs(diff_y) > abs(diff_x):
+                    dx = 0
+                    dy = 1 if diff_y > 0 else -1
+                else:
+                    # 距离相等，随机选一个轴
+                    dx, dy = random.choice([(1,0),(-1,0),(0,1),(0,-1)])
+            else:
+                dx, dy = random.choice(directions)
+
             target_x = enemy['pos'][0] + dx
             target_y = enemy['pos'][1] + dy
-            
+
             if 0<=target_x<config.GRID_SIZE and 0<=target_y<config.GRID_SIZE:
                 if [target_x,target_y] == self.player_pos:
                     self.player_hp -= enemy['damage']
                     self.add_log(f"🩸 怪物袭击了你！你失去了 {enemy['damage']} 点血量，当前血量: {self.player_hp}")
-                
+
                     if self.player_hp<=0:
                         self.last_event = "death"
                         self.add_log("⬛ 你的意识消散在了裂隙中... 游戏结束。")
