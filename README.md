@@ -163,8 +163,8 @@ Agent B: 70% 当前 π + 30% 历史快照池（随机抽取）
 ```
 Echoes_floating/
 ├── main.py                  # 游戏入口（人机协作模式）
+├──  requirements.txt        # 安装依赖
 ├── config.py                # 全局常量 + 回响文本库
-├── CLAUDE.md                # 设计权威文档
 ├── font.ttf                 # 中文字体
 ├── game/
 │   ├── state.py             # GameState + 辅助函数
@@ -206,8 +206,8 @@ git clone <repo-url> && cd Echoes_floating
 # 2. 创建虚拟环境
 python3 -m venv .venv && source .venv/bin/activate
 
-# 3. 安装依赖
-pip install pygame gymnasium stable-baselines3 numpy
+# 3. 安装依赖                                                    
+pip install -r requirements.txt      
 
 # 4. 运行游戏（人机协作）
 python main.py
@@ -215,6 +215,8 @@ python main.py
 
 **操作**：方向键控制 Player A，AI 自动控制 Player B。
 - 玩家通过键盘方向键移动主角收集“回响”（剧情相关的碎片），探索每层地图的出口，实现下潜
+
+- 
 
 ---
 
