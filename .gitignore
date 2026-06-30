@@ -1,0 +1,23 @@
+# Python cache
+__pycache__/
+*.pyc
+
+# Virtual environment
+.venv/
+
+# macOS
+.DS_Store
+
+# TensorBoard logs
+ppo_logs/
+ppo_logs_multi/
+
+# Training checkpoints (too large, intermediate snapshots)
+checkpoints/
+
+# Trained models (keep only the one used by main.py)
+models/ppo_echoes.zip
+models/ppo_echoes_v2.zip
+models/ppo_echoes_v3.zip
+models/ppo_echoes_v4.zip
+models/ppo_echoes_v5.zip

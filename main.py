@@ -1,79 +1,141 @@
-# === 启动游戏，游戏循环 ===
+# === 人机协作双人模式 ===
+# Player A: 方向键 （玩家)  |  Player B: AI 自动决策
+# B 每 N 步动一次，出口只能由 A 触发，B 在出口处被强制弹开
 import pygame
 import config
 import sys
-from game import GameState
-import render
+import random
+from game.state import GameState
+from render.core import render
+from render.sprites import SpriteManager
+from stable_baselines3 import PPO
 
-# ================= 1. 初始化与空间映射 =================
+# ================= 1. 初始化 =================
 pygame.init()
 
-UI_HEIGHT = 60  # 顶部专属看板的高度（像素）
 screen = pygame.display.set_mode(
-    (
-        config.SCREEN_WIDTH,
-        config.SCREEN_HEIGHT
-    )
+    (config.SCREEN_WIDTH, config.SCREEN_HEIGHT)
 )
-
-#screen = pygame.display.set_mode((screen_width, screen_height))
-pygame.display.set_caption("Echoes _ floating in Summer")
+pygame.display.set_caption("Echoes _ floating in Summer [人机协作]")
 clock = pygame.time.Clock()
 running = True
 
-# 用 state 来存储游戏数据
-state = GameState()
+state = GameState(two_player=True)
 
-# 初始化系统内置字体（自动匹配系统，大号用于游戏结束，小号用于数据面板）
-font = pygame.font.Font("font.ttf", 22)
+font = pygame.font.Font("font.ttf", 18)
 game_over_font = pygame.font.Font("font.ttf", 42)
+sprites = SpriteManager()
 
-# Game Loop:
+# AI 控制 Player B
+ai_model = PPO.load("models/ppo_echoes_selfplay")
+MOVES = {0: (0, -1), 1: (0, 1), 2: (-1, 0), 3: (1, 0)}
+B_MOVE_EVERY = 2  # A 每走 2 步，B 动 1 步
+
+# ================= 2. 辅助 =================
+def player_alive(agent_id):
+    hp = state.player_hp if agent_id == "A" else state.player_B_hp
+    steps = state.left_steps if agent_id == "A" else state.player_B_left_steps
+    return hp > 0 and steps > 0
+
+
+def bounce_b_away_from_exit():
+    """
+    B 站在出口格子上 → 强制向远离出口的方向退一步。
+    解决 OOD 问题：B 的训练环境里"到出口就下潜"，
+    但在人机模式里它不能下潜，需要脚本接管。
+    """
+    bx, by = state.player_B_pos
+    ex, ey = state.exit_pos
+
+    # 计算远离出口的方向
+    away = []
+    if bx > 0:
+        away.append((-1, 0))
+    if bx < config.GRID_SIZE - 1:
+        away.append((1, 0))
+    if by > 0:
+        away.append((0, -1))
+    if by < config.GRID_SIZE - 1:
+        away.append((0, 1))
+
+    # 排除"更靠近出口"的方向
+    good = []
+    for dx, dy in away:
+        nx, ny = bx + dx, by + dy
+        old_dist = abs(bx - ex) + abs(by - ey)
+        new_dist = abs(nx - ex) + abs(ny - ey)
+        if new_dist >= old_dist:  # 至少不更近
+            good.append((dx, dy))
+    if not good:
+        good = away  # fallback
+
+    dx, dy = random.choice(good)
+    state.move_agent("B", dx, dy)
+    state.add_log("B 触碰不到真正的出口，退开了……")
+
+# ================= 3. Game Loop =================
+move_count = 0  # A 的总移动次数
+
 while running:
-    # --- A. 事件处理 ---
+    a_moved = False
+
     for event in pygame.event.get():
         if event.type == pygame.QUIT:
             running = False
-        elif event.type == pygame.KEYDOWN:
-            # 只有在玩家活着且步数没完的时候才可以控制移动
-            if state.player_hp > 0 and state.left_steps > 0:
-                if event.key == pygame.K_w or event.key == pygame.K_UP:
-                    state.move_player(0, -1)
-                elif event.key == pygame.K_s or event.key == pygame.K_DOWN:
-                    state.move_player(0, 1)
-                elif event.key == pygame.K_a or event.key == pygame.K_LEFT:
-                    state.move_player(-1, 0)
-                elif event.key == pygame.K_d or event.key == pygame.K_RIGHT:
-                    state.move_player(1, 0)
 
-    # --- B. 状态检查 (步数耗尽自动结算判定) ---
+        elif event.type == pygame.KEYDOWN:
+            if player_alive("A"):
+                if event.key == pygame.K_UP:
+                    state.move_agent("A", 0, -1)
+                    a_moved = True
+                elif event.key == pygame.K_DOWN:
+                    state.move_agent("A", 0, 1)
+                    a_moved = True
+                elif event.key == pygame.K_LEFT:
+                    state.move_agent("A", -1, 0)
+                    a_moved = True
+                elif event.key == pygame.K_RIGHT:
+                    state.move_agent("A", 1, 0)
+                    a_moved = True
+
+    # --- B 的行动 ---
+    if a_moved:
+        move_count += 1
+
+    if a_moved and move_count % B_MOVE_EVERY == 0 and player_alive("B"):
+        bx, by = state.player_B_pos
+
+        # 出口处规则覆写：B 在出口格 → 强制弹开，不调 AI
+        if [bx, by] == state.exit_pos:
+            bounce_b_away_from_exit()
+        else:
+            obs_B = state.build_obs_for_agent("B")
+            action, _ = ai_model.predict(obs_B, deterministic=False)
+            dx, dy = MOVES[int(action)]
+
+            # 如果 AI 决策会让 B 走进出口，80% 概率重定向
+            target = [bx + dx, by + dy]
+            if target == state.exit_pos and random.random() < 0.8:
+                alt_dirs = [(0, -1), (0, 1), (-1, 0), (1, 0)]
+                random.shuffle(alt_dirs)
+                for adx, ady in alt_dirs:
+                    ax, ay = bx + adx, by + ady
+                    if (0 <= ax < config.GRID_SIZE and 0 <= ay < config.GRID_SIZE
+                            and [ax, ay] != state.exit_pos
+                            and [ax, ay] != state.player_pos):
+                        dx, dy = adx, ady
+                        break
+
+            state.move_agent("B", dx, dy)
+
+    # 状态检查
     if state.left_steps <= 0 and state.player_hp > 0:
         state.player_hp = 0
-        print("⌛ 时间流逝，步数耗尽，你在迷雾中迷失了...")
-    #-------- C.UI ---------
-    render.render(
-        screen,
-        state,
-        font,
-        game_over_font
-        )
-    pygame.display.flip()
-    clock.tick(config.FPS)
+    if state.player_B_left_steps <= 0 and state.player_B_hp > 0:
+        state.player_B_hp = 0
 
-
-    #游戏日志相关
-    for i, message in enumerate(state.logs):
-        log_surface = font.render(message, True,(200,200,210))
-        screen.blit(log_surface, (20, screen_height - 90 + i *25))
-    # 8. 死亡黑幕视觉包装
-    if state.player_hp <= 0:
-        overlay = pygame.Surface((screen_width, screen_height))
-        overlay.set_alpha(220)  # 半透明遮罩
-        overlay.fill((12, 12, 24))
-        screen.blit(overlay, (0, 0))
-        
-        over_surface = game_over_font.render("意识消散，轮回重构", True, (220, 80, 80))
-        screen.blit(over_surface, (screen_width // 2 - over_surface.get_width() // 2, screen_height // 2 - 20))
+    # 渲染
+    render(screen, state, font, game_over_font, sprites)
 
     pygame.display.flip()
     clock.tick(config.FPS)

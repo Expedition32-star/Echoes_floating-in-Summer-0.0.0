@@ -1,67 +1,66 @@
+#关于RL环境设计（Enviroment Design）
 import gymnasium as gym
 from gymnasium import spaces
 import numpy as np
 import config
 
-from game import GameState
+from game.state import GameState
 
 class EchoesEnv(gym.Env):
     def __init__(self):
         self.game = GameState()
         self.action_space = spaces.Discrete(4)
         self.observation_space = spaces.Box(
-            low = -1,
+            low = 0,
             high = 1,
-            shape = (10,),
+            shape = (9, config.GRID_SIZE, config.GRID_SIZE), #grid-based 9层“通道” (通道数，高，宽) -- CNN
             dtype = np.float32,)
     def _get_obs(self):
-        #玩家位置
-        player_x, player_y = self.game.player_pos
+        #(9,10,10,) 的numpy数组
+        obs = np.zeros((9,config.GRID_SIZE, config.GRID_SIZE),dtype=np.float32)
+        #0-玩家位置
+        px, py = self.game.player_pos
+        obs[0,px,py]=1.0
+        #1-出口位置
+        ex,ey = self.game.exit_pos
+        obs[1,ex,ey] = 1.0
+        #2-敌人位置+HP
+        for enemy in self.game.enemies:
+            x, y = enemy['pos']
+            max_hp = config.ENEMY_HP + self.game.depth * 2
+            obs[2,y,x] = min(enemy['hp'] / max(max_hp, 1), 1.0)
+            
+        #3-武器位置
+        for weapon in self.game.weapons:
+            x,y = weapon['pos']
+            obs[3,y,x] = 1.0
+            
+        #4-回响位置
+        for item in self.game.ground_items:
+            x, y = item["pos"]
+            obs[4, y, x] = 1.0
         
-        #出口位置
-        exit_dx = (self.game.exit_pos[0] - player_x) / config.GRID_SIZE
-        exit_dy = (self.game.exit_pos[1] - player_y) / config.GRID_SIZE
+        #5-血量（全图广播）
+        obs[5,:,:]=self.game.player_hp/config.PLAYER_HP
         
-        #玩家血量
-        hp = self.game.player_hp / config.PLAYER_HP
+        #6-攻击力
+        obs[6,:,:]=(10 + self.game.weapon_bonus) / 30.0
         
-        #怪物信息
-        enemy_dx = 0
-        enemy_dy = 0
-        enemy_hp = 0
-        if self.game.enemies:
-            enemy = self.game.enemies[0]
-            enemy_dx = (enemy['pos'][0] - player_x)/config.GRID_SIZE
-            enemy_dy = (enemy['pos'][1] - player_y)/config.GRID_SIZE
-            enemy_hp = enemy['hp']/config.ENEMY_HP
+        #7-剩余步数
+        obs[7,:,:]=self.game.left_steps / config.MAX_STEPS
         
-        #武器信息
-        weapon_dx = 0
-        weapon_dy = 0
-        if self.game.weapons:
-            weapon = self.game.weapons[0]
-            weapon_x, weapon_y = weapon['pos']
-            weapon_dx = (weapon_x - player_x) / config.GRID_SIZE
-            weapon_dy = (weapon_y - player_y) / config.GRID_SIZE
-        
-        #层数
-        depth = self.game.depth/10
-        
-        obs = np.array([
-            exit_dx, exit_dy,
-            hp,
-            enemy_dx, enemy_dy, enemy_hp,
-            weapon_dx, weapon_dy,
-            depth
-        ], dtype=np.float32)
+        #8-深度
+        obs[8,:,:]=self.game.depth/10.0
         return obs
     
     def reset(self, seed=None, options=None):
         super().reset(seed=seed)
         self.game = GameState()
         obs = self._get_obs()
+       
         
         return obs,{}
+
     def step(self, action):
         
         old_depth = self.game.depth
@@ -84,6 +83,8 @@ class EchoesEnv(gym.Env):
                 return config.REWARD_HIT_ENEMY
             elif self.game.last_event =="death":
                 return config.REWARD_DIE
+            elif self.game.last_event == "pickup_echo":
+                return config.REWARD_PICKUP_ECHO
             else:
                 return config.REWARD_STEP
         
