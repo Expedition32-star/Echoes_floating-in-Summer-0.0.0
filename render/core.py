@@ -51,6 +51,16 @@ def draw_map(screen, state, sprites):
     offset_x = 0
     offset_y = config.UI_HEIGHT
 
+    # ---- 地板纹理 ----
+    floor_tile = sprites.get("floor")
+    for tx in range(config.GRID_SIZE):
+        for ty in range(config.GRID_SIZE):
+            screen.blit(
+                floor_tile,
+                (offset_x + tx * config.CELL_SIZE,
+                 offset_y + ty * config.CELL_SIZE)
+            )
+
     # ---- 网格线 ----
     for x in range(config.GRID_SIZE):
         for y in range(config.GRID_SIZE):
@@ -93,12 +103,29 @@ def draw_map(screen, state, sprites):
             (offset_x + x * config.CELL_SIZE, offset_y + y * config.CELL_SIZE)
         )
 
-    # ---- 玩家 (最上层) ----
+    # ---- 玩家 A (WASD) ----
     px, py = state.player_pos
     screen.blit(
         sprites.get("player"),
         (offset_x + px * config.CELL_SIZE, offset_y + py * config.CELL_SIZE)
     )
+
+    # ---- 玩家 B (方向键) —— 半透明+标记区分 ----
+    if state.two_player:
+        bx, by = state.player_B_pos
+        b_sprite = sprites.get("player").copy()
+        b_sprite.set_alpha(180)  # 半透明区分
+        screen.blit(
+            b_sprite,
+            (offset_x + bx * config.CELL_SIZE, offset_y + by * config.CELL_SIZE)
+        )
+        # B 标签
+        label = pygame.font.Font(None, 22).render("B", True, (255, 200, 80))
+        screen.blit(
+            label,
+            (offset_x + bx * config.CELL_SIZE + config.CELL_SIZE - 18,
+             offset_y + by * config.CELL_SIZE + 2)
+        )
 
 
 # =====================================================
@@ -123,15 +150,12 @@ def draw_sidebar(screen, state, font):
     y = config.UI_HEIGHT + 30
 
     infos = [
-        f"HP: {state.player_hp}",
-        f"ATK: {10 + state.weapon_bonus}",
-        f"DAY: {state.day}",
-        f"DEPTH: {state.depth}",
-        f"STEP: {state.left_steps}",
-        "",
-        f"ENEMY: {len(state.enemies)}",
-        f"WEAPON: {len(state.weapons)}",
-        f"ECHO: {len(state.collected_echoes)}",
+        f"A HP: {state.player_hp}  |  ATK: {10 + state.weapon_bonus}",
+        f"B HP: {state.player_B_hp}  |  ATK: {10 + state.player_B_weapon_bonus}",
+        f"DAY: {state.day}  |  DEPTH: {state.depth}",
+        f"A STEP: {state.left_steps}",
+        f"ENEMY: {len(state.enemies)}  |  WEAPON: {len(state.weapons)}",
+        f"A ECHO: {len(state.collected_echoes)}  |  B ECHO: {len(state.player_B_collected_echoes)}",
     ]
 
     for t in infos:
